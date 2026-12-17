@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magnesium Deep Dive — Curious Mi</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 2rem 1rem; line-height: 1.6; }
+    .container { max-width: 820px; margin: 0 auto; }
+    a.back { color: var(--accent); text-decoration: none; font-size: 0.9rem; display: inline-block; margin-bottom: 1rem; }
+    h1 { font-size: 1.85rem; margin: 0.25rem 0; }
+    p.sub { color: var(--muted); margin-top: 0; margin-bottom: 1.75rem; }
+    .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    button.tab { background: var(--card); color: var(--text); border: 1px solid #334155; padding: 0.55rem 1rem; border-radius: 999px; cursor: pointer; font-size: 0.9rem; transition: 0.15s; }
+    button.tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600; }
+    .panel { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 1.5rem; margin-bottom: 1.5rem; }
+    .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.75rem; }
+    .bg-ok { background: #166534; color: #bbf7d0; }
+    .bg-warn { background: #854d0e; color: #fef08a; }
+    .bg-bad { background: #991b1b; color: #fecaca; }
+    .bar-wrap { background: #0f172a; border-radius: 8px; height: 14px; overflow: hidden; margin: 0.4rem 0 1rem; }
+    .bar { height: 100%; border-radius: 8px; transition: width 0.3s ease; }
+    .quiz-btn { display: block; width: 100%; text-align: left; background: #0f172a; color: var(--text); border: 1px solid #334155; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 0.5rem; cursor: pointer; }
+    .quiz-btn:hover { border-color: var(--accent); }
+    .result-box { margin-top: 1rem; padding: 1rem; border-radius: 10px; background: #0f172a; border-left: 4px solid var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back" href="../index.html">← Back to Curious Mi Hub</a>
+    <h1>💊 Magnesium: Antasida vs. Supplements</h1>
+    <p class="sub">Absorption, sleep effects, gut tolerance, and safe daily elemental dosage.</p>
+
+    <div class="tabs" id="tabs">
+      <button class="tab active" onclick="showForm('glycinate', this)">Glycinate (Sleep)</button>
+      <button class="tab" onclick="showForm('citrate', this)">Citrate (Digestion)</button>
+      <button class="tab" onclick="showForm('oxide', this)">Oxide / Antasida</button>
+    </div>
+
+    <div class="panel" id="form-panel"></div>
+
+    <div class="panel">
+      <h2 style="margin-top:0">🎯 Quick Goal Picker</h2>
+      <p style="color:var(--muted); margin-top:0">What are you actually trying to solve?</p>
+      <button class="quiz-btn" onclick="pickGoal('sleep')">😴 Better sleep, stress relief, &amp; muscle recovery</button>
+      <button class="quiz-btn" onclick="pickGoal('gut')">🚽 Constipation / smoother digestion</button>
+      <button class="quiz-btn" onclick="pickGoal('acid')">🔥 Heartburn / stomach acid (Maag)</button>
+      <div class="result-box" id="goal-result">Click a goal above to see the best form.</div>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-top:0">⚖️ Daily Elemental Dose Checker</h2>
+      <p style="color:var(--muted); margin-top:0">NIH upper tolerable limit from supplements: <strong>350 mg/day</strong> elemental magnesium.</p>
+      <input type="range" id="dose" min="50" max="500" step="25" value="250" oninput="updateDose(this.value)" />
+      <p>Selected dose: <strong id="dose-val">250 mg</strong> elemental — <span id="dose-msg" style="color:var(--ok)">Within safe daily supplemental range.</span></p>
+    </div>
+  </div>
+
+  <script>
+    const forms = {
+      glycinate: {
+        badge: 'Best for Sleep & Stress',
+        badgeClass: 'bg-ok',
+        title: 'Magnesium Glycinate (Bisglycinate)',
+        analogy: 'Like a quiet Uber for your nervous system — bound to the calming amino acid glycine so it absorbs smoothly without upsetting your stomach.',
+        absorb: 85, absorbLabel: 'High (~23.5% bioavailability, amino-acid transport)',
+        gut: 15, gutLabel: 'Very Gentle (minimal laxative effect)',
+        color: '#4ade80'
+      },
+      citrate: {
+        badge: 'Dual-Purpose / Mild Laxative',
+        badgeClass: 'bg-warn',
+        title: 'Magnesium Citrate',
+        analogy: 'Like a sponge inside your intestines — well-absorbed, but pulls water into the gut. Great if constipated, risky right before bed.',
+        absorb: 70, absorbLabel: 'Good (soluble organic form)',
+        gut: 65, gutLabel: 'Moderate-High Laxative Risk (25–50% at sleep doses)',
+        color: '#fbbf24'
+      },
+      oxide: {
+        badge: 'Antacid / Laxative Only',
+        badgeClass: 'bg-bad',
+        title: 'Magnesium Hydroxide (Antasida) & Oxide',
+        analogy: 'Like a local fire extinguisher in your stomach — stays in the gut to neutralize acid or trigger a flush. Very little reaches your muscles or brain.',
+        absorb: 15, absorbLabel: 'Very Low (~4% absorbed)',
+        gut: 95, gutLabel: 'Strong Laxative / Gut-Only Effect',
+        color: '#f87171'
+      }
+    };
+
+    function showForm(key, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      const f = forms[key];
+      document.getElementById('form-panel').innerHTML = `
+        <span class="badge ${f.badgeClass}">${f.badge}</span>
+        <h2 style="margin:0 0 0.5rem">${f.title}</h2>
+        <p style="color:var(--muted); margin-top:0">${f.analogy}</p>
+        <div><strong>Bloodstream Absorption:</strong> ${f.absorbLabel}</div>
+        <div class="bar-wrap"><div class="bar" style="width:${f.absorb}%; background:${f.color}"></div></div>
+        <div><strong>Laxative / Gut Effect:</strong> ${f.gutLabel}</div>
+        <div class="bar-wrap"><div class="bar" style="width:${f.gut}%; background:#38bdf8"></div></div>
+      `;
+    }
+
+    function pickGoal(goal) {
+      const map = {
+        sleep: '✅ <strong>Go with Magnesium Glycinate (Bisglycinate):</strong> Take 200–300 mg elemental 30–60 mins before bed. Gentle on the gut and pairs magnesium with calming glycine.',
+        gut: '🟡 <strong>Go with Magnesium Citrate:</strong> Take in the morning or midday with water so its osmotic effect supports regularity without waking you up at night.',
+        acid: '🔥 <strong>Stick to Antasida (Magnesium Hydroxide):</strong> Use strictly for short-term stomach acid relief—don’t rely on it as your daily sleep or recovery supplement.'
+      };
+      document.getElementById('goal-result').innerHTML = map[goal];
+    }
+
+    function updateDose(v) {
+      document.getElementById('dose-val').textContent = v + ' mg';
+      const msg = document.getElementById('dose-msg');
+      if (v <= 350) {
+        msg.textContent = 'Within safe daily supplemental range (≤ 350 mg/day).';
+        msg.style.color = '#4ade80';
+      } else {
+        msg.textContent = 'Above 350 mg/day upper limit — higher risk of loose stools/cramps.';
+        msg.style.color = '#f87171';
+      }
+    }
+
+    showForm('glycinate', document.querySelector('.tab'));
+  </script>
+</body>
+</html>
